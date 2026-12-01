@@ -89,6 +89,7 @@ are the CPU and GPU.
    :maxdepth: 1
 
    cpp/ops
+   cpp/fast
 
 .. toctree::
    :caption: Further Reading
@@ -99,3 +100,4 @@ are the CPU and GPU.
    dev/metal_logging
    dev/custom_metal_kernels
    dev/mlx_in_cpp
+   dev/release

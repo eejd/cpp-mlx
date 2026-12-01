@@ -810,8 +810,14 @@ void pad_and_slice_conv_3D_gpu(
   implicit_gemm_conv_3D_gpu(s, d, in, wt, intermediate, new_params);
 
   // Slice out
+  auto [_, row_contiguous, col_contiguous] =
+      check_contiguity(out.shape(), intermediate.strides());
+  bool contiguous = row_contiguous || col_contiguous;
   out.copy_shared_buffer(
-      intermediate, intermediate.strides(), {0}, intermediate.data_size());
+      intermediate,
+      intermediate.strides(),
+      {contiguous, row_contiguous, col_contiguous},
+      contiguous ? out.size() : intermediate.data_size());
 }
 
 void conv_2D_gpu(
@@ -973,7 +979,7 @@ void stride_two_conv_transpose_3D_gpu(
     array phase_out({M, O}, out.dtype(), nullptr, {});
     phase_out.set_data(allocator::malloc(phase_out.nbytes()));
 
-    std::vector<array> gemm_copies = {in_matrix, wt_phase};
+    std::vector<array> gemm_copies;
     steel_matmul(
         s,
         d,
@@ -1017,7 +1023,6 @@ void stride_two_conv_transpose_3D_gpu(
     copy_gpu_inplace(phase_out_nd, out_phase_view, CopyType::GeneralGeneral, s);
     copies.push_back(phase_out);
     copies.push_back(phase_out_nd);
-    copies.push_back(out_phase_view);
   }
 }
 
@@ -1752,6 +1757,19 @@ void Convolution::eval_gpu(const std::vector<array>& inputs, array& out) {
   // Some shortcuts for brevity
   const array& in = inputs[0];
   const array& wt = inputs[1];
+
+  if (out.size() == 0) {
+    out.set_data(allocator::malloc(0));
+    return;
+  }
+
+  // Return 0s if either input is empty
+  if (in.size() == 0 || wt.size() == 0) {
+    array zero = array(0, out.dtype());
+    fill_gpu(zero, out, s);
+    metal::get_command_encoder(s).add_temporary(std::move(zero));
+    return;
+  }
 
   // 3D conv
   if (out.ndim() == 5) {
