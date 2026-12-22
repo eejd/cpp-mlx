@@ -22,9 +22,8 @@ namespace {
 // One entry per setting name. `updated` is a value set with update();
 // `env` is the value read from the environment on first use (first-read
 // semantics; an unset variable is remembered as nullopt). The caller's default
-// is never stored: it can depend on the call site (e.g. the gated-delta chunk
-// size depends on the sequence length), so caching it would pin the first
-// caller's value for the whole process.
+// is never stored: it can depend on the call site, so caching it would pin the
+// first caller's value for the whole process.
 struct Entry {
   std::optional<int> updated;
   std::optional<int> env;
@@ -64,7 +63,9 @@ auto& scoped_configs() {
 }
 
 struct CachedConfigs {
-  std::array<std::pair<bool, int>, NUM_CACHED_CONFIGS> values{};
+  // Outer nullopt: not looked up on this thread yet. Inner nullopt: looked up
+  // and unset (the caller's default applies).
+  std::array<std::optional<std::optional<int>>, NUM_CACHED_CONFIGS> values{};
   uint64_t generation{0};
 };
 constinit thread_local CachedConfigs thread_cached;
@@ -172,19 +173,14 @@ void register_config_handler(ConfigHandler handler) {
 int get_cached(CachedConfig key, const char* name, int default_val) {
   refresh_thread_cache();
   auto& cached = cached_configs()[key];
-  if (cached.first) {
-    return cached.second;
+  if (!cached) {
+    if (config_handler()) {
+      return get(name, default_val);
+    }
+    // An unset name is cached as unset; the caller's default is never stored.
+    cached.emplace(lookup(name));
   }
-  if (config_handler()) {
-    return get(name, default_val);
-  }
-  // Only a value that was set is cached; the default is not.
-  auto val = lookup(name);
-  if (!val) {
-    return default_val;
-  }
-  cached = {true, *val};
-  return *val;
+  return cached->value_or(default_val);
 }
 
 void clear_cached_configs() {
