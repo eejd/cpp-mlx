@@ -69,6 +69,17 @@ TEST_CASE("test config default is not cached") {
   CHECK_EQ(config::get(name, 8), 5);
 }
 
+TEST_CASE("test config unset name cached through get_cached sees a later update") {
+  // An unset name is cached as unset, so each call applies its own default and
+  // none is stored; an update after that must still reach the cached slot.
+  constexpr auto name = "MLX_TEST_CONFIG_CACHED_UNSET";
+  CHECK_EQ(config::get_cached(config::MLX_MAX_OPS_PER_BUFFER, name, 1), 1);
+  CHECK_EQ(config::get_cached(config::MLX_MAX_OPS_PER_BUFFER, name, 8), 8);
+  config::update(name, 5);
+  CHECK_EQ(config::get_cached(config::MLX_MAX_OPS_PER_BUFFER, name, 8), 5);
+  config::clear_cached_configs();
+}
+
 TEST_CASE("test config environment is read once and update wins") {
   constexpr auto name = "MLX_TEST_CONFIG_ENV_ONCE";
   setenv(name, "13", 1);
