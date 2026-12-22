@@ -15,9 +15,10 @@ merged into `local` with `git merge --no-ff`.
 | docs: runtime precision control via `mx.config` | eejd | **kept** (`docs/src/usage/precision.rst` carries both the fork's TF32 section and upstream's `MLX_ENABLE_INT8_QMM` section) |
 | config thread cache with generation invalidation (`get_cached`, `clear_cached_configs`) | upstream `ml-explore/mlx` v0.33.0 | upstream; the fork's `config.cpp` keeps this API and reconciles it with the global store above |
 
-Retired from `local` at v0.33.0: the fork's single-lookup `config::get` rewrite (eejd, `4d6a7cae`)
-is superseded by upstream's thread cache. The fork keeps its transparent-hash global store, read by
-`lookup()` (allocation-free by-name lookup) on the thread-cache miss path, with the no-default-caching rule on top.
+Kept from `4d6a7cae` (eejd): the transparent-hash global store and `lookup()` (allocation-free
+by-name lookup), used by every `config::get` without a config handler and by `get_cached` on a
+thread-cache miss, with the no-default-caching rule on top. Upstream's thread cache serves
+`get_cached` only.
 
 Retired from `local` at v0.32.5: the `mx.config` / `mlx::core::config` module backport of `ml-explore/mlx#4647` (contained in v0.32.5, as are the `mx.config.scoped_update` conversion of `test_conv` / `test_fast_gated_delta` and the `MLX_CUDA_USE_CUDNN_SDPA=0` handling; upstream's call sites were taken as-is).
 Retired from `local` at v0.32.4: the macOS 27 SDK NAX cooperative-tensor build fix
