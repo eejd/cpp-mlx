@@ -46,3 +46,14 @@ or for a block of code in the current thread:
 The precision is chosen when an operation is evaluated, not when it is
 recorded, so evaluate inside the block any result that should use the scoped
 setting.
+
+On Metal, ``quantized_matmul`` with ``"affine"`` weights can quantize large
+``bfloat16`` inputs to 8-bit integers on supported hardware. This is faster,
+but the added error can be as large as the error of 8-bit weights.
+
+To route some affine quantized kernels through that lower precision path,
+set :envvar:`MLX_ENABLE_INT8_QMM` to ``1``:
+
+.. code-block:: shell
+
+  MLX_ENABLE_INT8_QMM=1 python my_script.py
